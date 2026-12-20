@@ -7,7 +7,9 @@ import { SEED_PRODUCTS } from "./seed-data";
 
 const dbFilePath = process.env.DATABASE_PATH
   ? path.resolve(process.cwd(), process.env.DATABASE_PATH)
-  : path.join(process.cwd(), "bella-adorne.db");
+  : process.env.VERCEL
+    ? "/tmp/bella-adorne.db"
+    : path.join(process.cwd(), "bella-adorne.db");
 
 declare global {
   // eslint-disable-next-line no-var
@@ -18,8 +20,16 @@ declare global {
 
 function getSqliteInstance() {
   if (!global.__bellaSqlite) {
-    global.__bellaSqlite = new Database(dbFilePath);
-    global.__bellaSqlite.pragma("journal_mode = WAL");
+    try {
+      global.__bellaSqlite = new Database(dbFilePath);
+      try {
+        global.__bellaSqlite.pragma("journal_mode = WAL");
+      } catch {
+        // Fallback if WAL is unsupported on the host filesystem
+      }
+    } catch {
+      global.__bellaSqlite = new Database(":memory:");
+    }
   }
   return global.__bellaSqlite;
 }
